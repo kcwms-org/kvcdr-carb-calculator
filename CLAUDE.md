@@ -60,7 +60,12 @@ AI_REASONING_MODEL=claude-sonnet-4-6
 AI_CONNECT_TIMEOUT_SECS=10         # per Claude API call
 AI_REQUEST_TIMEOUT_SECS=45         # per Claude API call; timeout -> 504 JSON error
 REDIS_URL=redis://localhost:6379   # optional
+AI_PARAMS_FILE=config/ai-params.json  # optional; JSON of extra Claude request params
 ```
+
+Extra Claude request parameters (`temperature`, `max_tokens`, any future argument) live in
+`config/ai-params.json`, split into `extraction` and `reasoning` sections and merged into
+the request body. See `config/README.md`.
 
 ## Deployment
 

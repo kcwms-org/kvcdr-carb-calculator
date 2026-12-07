@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::{
     error::AppError,
@@ -53,6 +53,26 @@ fn build_client(timeouts: ClaudeTimeouts) -> Result<reqwest::Client, AppError> {
         .map_err(AppError::from)
 }
 
+/// Builds the Messages API request body. `params` (from the AI params file) is merged over
+/// the defaults, so it can add parameters like `temperature` or override `max_tokens`.
+fn build_request_body(
+    model: &str,
+    system_prompt: &str,
+    content: Vec<Value>,
+    params: &Map<String, Value>,
+) -> Value {
+    let mut body = json!({
+        "model": model,
+        "max_tokens": 1024,
+        "system": system_prompt,
+        "messages": [{ "role": "user", "content": content }]
+    });
+    for (k, v) in params {
+        body[k] = v.clone();
+    }
+    body
+}
+
 /// Sends one Messages API request and returns the text of the first content block.
 /// Logs the duration and outcome of every call.
 async fn call_claude(
@@ -62,17 +82,9 @@ async fn call_claude(
     system_prompt: &str,
     content: Vec<Value>,
     phase: &'static str,
-    temperature: Option<f64>,
+    params: &Map<String, Value>,
 ) -> Result<String, AppError> {
-    let mut body = json!({
-        "model": model,
-        "max_tokens": 1024,
-        "system": system_prompt,
-        "messages": [{ "role": "user", "content": content }]
-    });
-    if let Some(t) = temperature {
-        body["temperature"] = json!(t);
-    }
+    let body = build_request_body(model, system_prompt, content, params);
 
     let started = Instant::now();
     let result = async {
@@ -160,6 +172,7 @@ pub struct ClaudeEngine {
     api_key: String,
     model: String,
     system_prompt: String,
+    params: Map<String, Value>,
     client: reqwest::Client,
 }
 
@@ -169,11 +182,13 @@ impl ClaudeEngine {
         model: &str,
         system_prompt: &str,
         timeouts: ClaudeTimeouts,
+        params: Map<String, Value>,
     ) -> Result<Self, AppError> {
         Ok(Self {
             api_key: api_key.to_string(),
             model: model.to_string(),
             system_prompt: system_prompt.to_string(),
+            params,
             client: build_client(timeouts)?,
         })
     }
@@ -199,7 +214,7 @@ impl AiEngine for ClaudeEngine {
             &self.system_prompt,
             build_message_content(&input),
             "reasoning",
-            None,
+            &self.params,
         )
         .await?;
 
@@ -220,6 +235,7 @@ pub struct ClaudeExtractionEngine {
     api_key: String,
     model: String,
     system_prompt: String,
+    params: Map<String, Value>,
     client: reqwest::Client,
 }
 
@@ -229,11 +245,13 @@ impl ClaudeExtractionEngine {
         model: &str,
         system_prompt: &str,
         timeouts: ClaudeTimeouts,
+        params: Map<String, Value>,
     ) -> Result<Self, AppError> {
         Ok(Self {
             api_key: api_key.to_string(),
             model: model.to_string(),
             system_prompt: system_prompt.to_string(),
+            params,
             client: build_client(timeouts)?,
         })
     }
@@ -259,8 +277,7 @@ impl ExtractionEngine for ClaudeExtractionEngine {
             &self.system_prompt,
             build_message_content(&input),
             "extraction",
-            // Deterministic output so equivalent inputs yield the same items (and cache key)
-            Some(0.0),
+            &self.params,
         )
         .await?;
 
@@ -272,5 +289,28 @@ impl ExtractionEngine for ClaudeExtractionEngine {
         })?;
 
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn body_has_no_extra_params_by_default() {
+        let b = build_request_body("m", "sys", vec![], &Map::new());
+        assert_eq!(b["max_tokens"], 1024);
+        assert!(b.get("temperature").is_none());
+    }
+
+    #[test]
+    fn params_are_merged_and_can_override_defaults() {
+        let mut p = Map::new();
+        p.insert("temperature".into(), json!(0));
+        p.insert("max_tokens".into(), json!(2048));
+        let b = build_request_body("m", "sys", vec![], &p);
+        assert_eq!(b["temperature"], 0);
+        assert_eq!(b["max_tokens"], 2048);
+        assert_eq!(b["model"], "m");
     }
 }

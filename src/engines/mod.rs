@@ -42,6 +42,7 @@ pub fn build_engine(name: &str, config: &Config) -> Result<Box<dyn AiEngine>, Ap
             &config.ai_reasoning_model,
             &config.reasoning_prompt,
             timeouts(config),
+            config.ai_params.reasoning.clone(),
         )?)),
         other => Err(AppError::UnknownEngine(other.to_string())),
     }
@@ -54,6 +55,7 @@ pub fn build_extraction_engine(name: &str, config: &Config) -> Result<Box<dyn Ex
             &config.ai_extraction_model,
             &config.extraction_prompt,
             timeouts(config),
+            config.ai_params.extraction.clone(),
         )?)),
         other => Err(AppError::UnknownEngine(other.to_string())),
     }
