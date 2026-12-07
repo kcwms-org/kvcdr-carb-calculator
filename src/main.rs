@@ -75,7 +75,7 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let config = Config::from_env()?;
+    let config = Config::load()?;
     let cache = AnalysisCache::new(config.cache_ttl_secs, config.redis_url.as_deref());
     let extraction_engine = Arc::from(build_extraction_engine(&config.default_engine, &config)?);
     let reasoning_engine = Arc::from(build_engine(&config.default_engine, &config)?);

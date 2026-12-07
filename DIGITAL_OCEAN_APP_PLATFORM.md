@@ -22,9 +22,11 @@ Set in App Platform under **Settings → Environment Variables**:
 | Variable | Description | Secret |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Anthropic API key (`sk-ant-...`) | Yes |
-| `DEFAULT_ENGINE` | AI engine to use (default: `claude`) | No |
-| `SERVER_PORT` | Port the app listens on (default: `3000`) | No |
-| `CACHE_TTL_SECS` | In-memory cache TTL in seconds (default: `86400`) | No |
+
+> Non-secret settings (engine, models, port, timeouts, cache TTL) are no longer environment
+> variables; they live in `config/ai-params.json`, which is baked into the image. Env vars
+> `DEFAULT_ENGINE`, `SERVER_PORT`, `CACHE_TTL_SECS` and `AI_*` set in the app spec are ignored
+> and can be removed. Changing them requires a redeploy.
 
 > Note: `REDIS_URL` is not set — the app uses the in-memory Moka cache on App Platform.
 
