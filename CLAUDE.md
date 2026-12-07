@@ -52,20 +52,12 @@ Returns `AnalyzeResponse` JSON with per-item carb breakdown, total, engine used,
 See `.env.example`:
 ```
 ANTHROPIC_API_KEY=...
-DEFAULT_ENGINE=claude
-CACHE_TTL_SECS=86400
-SERVER_PORT=3000
-AI_EXTRACTION_MODEL=claude-haiku-4-5-20251001
-AI_REASONING_MODEL=claude-sonnet-4-6
-AI_CONNECT_TIMEOUT_SECS=10         # per Claude API call
-AI_REQUEST_TIMEOUT_SECS=45         # per Claude API call; timeout -> 504 JSON error
 REDIS_URL=redis://localhost:6379   # optional
-AI_PARAMS_FILE=config/ai-params.json  # optional; JSON of extra Claude request params
 ```
 
-Extra Claude request parameters (`temperature`, `max_tokens`, any future argument) live in
-`config/ai-params.json`, keyed by engine then `extraction`/`reasoning` phase, and merged into
-the request body. See `config/README.md`.
+Env vars hold secrets only. All other settings (default engine, models, port, timeouts, cache
+TTL, extra request params such as `temperature`) live in `config/ai-params.json`, keyed by
+engine then `extraction`/`reasoning` phase. See `config/README.md`.
 
 ## Deployment
 

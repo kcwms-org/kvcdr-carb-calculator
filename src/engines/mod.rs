@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use crate::{config::Config, error::AppError, models::{ExtractionResult, FoodItem}};
+use crate::{config::{Config, EngineSettings}, error::AppError, models::{ExtractionResult, FoodItem}};
 
 pub mod claude;
 
@@ -35,14 +35,21 @@ fn timeouts(config: &Config) -> claude::ClaudeTimeouts {
     }
 }
 
+fn engine_settings<'a>(name: &str, config: &'a Config) -> Result<&'a EngineSettings, AppError> {
+    config
+        .engines
+        .get(name)
+        .ok_or_else(|| AppError::UnknownEngine(name.to_string()))
+}
+
 pub fn build_engine(name: &str, config: &Config) -> Result<Box<dyn AiEngine>, AppError> {
     match name {
         "claude" => Ok(Box::new(claude::ClaudeEngine::new(
             &config.anthropic_api_key,
-            &config.ai_reasoning_model,
+            &engine_settings(name, config)?.reasoning.model,
             &config.reasoning_prompt,
             timeouts(config),
-            config.ai_params.reasoning(name),
+            engine_settings(name, config)?.reasoning.params.clone(),
         )?)),
         other => Err(AppError::UnknownEngine(other.to_string())),
     }
@@ -52,10 +59,10 @@ pub fn build_extraction_engine(name: &str, config: &Config) -> Result<Box<dyn Ex
     match name {
         "claude" => Ok(Box::new(claude::ClaudeExtractionEngine::new(
             &config.anthropic_api_key,
-            &config.ai_extraction_model,
+            &engine_settings(name, config)?.extraction.model,
             &config.extraction_prompt,
             timeouts(config),
-            config.ai_params.extraction(name),
+            engine_settings(name, config)?.extraction.params.clone(),
         )?)),
         other => Err(AppError::UnknownEngine(other.to_string())),
     }

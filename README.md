@@ -56,7 +56,7 @@ Cache key is derived from the reasoning model name, the extraction-prompt versio
 
 1. Create `src/engines/<name>.rs` implementing `AiEngine` (and `ExtractionEngine` if applicable).
 2. Register it in `build_engine()` / `build_extraction_engine()` in `src/engines/mod.rs`.
-3. Set `DEFAULT_ENGINE=<name>` in `.env`.
+3. Add an entry for it under `engines` in `config/ai-params.json` and set `default_engine` to its name.
 
 ---
 
@@ -112,19 +112,19 @@ App Platform caps request bodies at ~1 MB. Clients must resize images before upl
 
 ---
 
-## Environment variables
+## Configuration
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `ANTHROPIC_API_KEY` | yes | — | Anthropic API key |
-| `DEFAULT_ENGINE` | no | `claude` | AI engine to use |
-| `AI_EXTRACTION_MODEL` | no | `claude-haiku-4-5-20251001` | Phase-1 extraction model |
-| `AI_REASONING_MODEL` | no | `claude-sonnet-4-6` | Phase-2 reasoning model |
-| `AI_CONNECT_TIMEOUT_SECS` | no | `10` | Connect timeout for each Claude API call |
-| `AI_REQUEST_TIMEOUT_SECS` | no | `45` | Total timeout for each Claude API call; on timeout `/analyze` returns 504 |
-| `CACHE_TTL_SECS` | no | `86400` | Cache entry lifetime (seconds) |
-| `SERVER_PORT` | no | `3000` | TCP port to listen on |
-| `REDIS_URL` | no | — | Redis connection URL; moka-only if unset |
+**Environment variables** hold secrets only:
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `ANTHROPIC_API_KEY` | yes | Anthropic API key |
+| `REDIS_URL` | no | Redis connection URL; moka-only if unset |
+
+**Everything else** is in `config/ai-params.json` (read at startup, baked into the Docker
+image): `default_engine`, `server_port`, `cache_ttl_secs`, `ai_connect_timeout_secs`,
+`ai_request_timeout_secs`, and per engine the model and extra request params for each phase.
+See `config/README.md`.
 
 See `.env.example` for a ready-to-copy template.
 

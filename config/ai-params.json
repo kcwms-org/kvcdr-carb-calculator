@@ -1,6 +1,13 @@
 {
-  "claude": {
-    "extraction": {},
-    "reasoning": {}
+  "default_engine": "claude",
+  "server_port": 3000,
+  "cache_ttl_secs": 86400,
+  "ai_connect_timeout_secs": 10,
+  "ai_request_timeout_secs": 45,
+  "engines": {
+    "claude": {
+      "extraction": { "model": "claude-haiku-4-5-20251001", "params": {} },
+      "reasoning":  { "model": "claude-sonnet-4-6", "params": {} }
+    }
   }
 }

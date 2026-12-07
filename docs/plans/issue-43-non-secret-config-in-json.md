@@ -29,6 +29,12 @@ non-secret values currently live in the app spec, outside version control.
    Dockerfile already copies `config/`. Update `.env.example`, `CLAUDE.md`, `config/README.md`.
 6. Tests: parse defaults, partial files, unknown-field rejection, env-over-file precedence.
 
+## Decisions (from issue owner)
+- Env vars are removed, not kept as overrides (sole user, no compatibility need).
+- Settings go into the existing `config/ai-params.json` (one file, no rename).
+- `REDIS_URL` stays an env var, alongside `ANTHROPIC_API_KEY`.
+Resulting layout: top-level scalars plus `engines.<name>.{extraction,reasoning}.{model,params}`.
+
 ## Risks & open questions
 1. Should env vars remain as overrides (recommended; non-breaking), or be removed entirely?
 2. One file (rename `ai-params.json`) or two? Renaming breaks anyone with `AI_PARAMS_FILE` set.
