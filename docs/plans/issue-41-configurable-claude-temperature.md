@@ -14,11 +14,11 @@ the operator change this per model.
 ## Proposed approach (revised: JSON params file)
 Per the issue owner, parameters come from a JSON file of arbitrary key/value pairs rather
 than individual env vars, so future arguments need no code change.
-1. `config/ai-params.json` with optional `extraction` and `reasoning` objects, merged over
+1. `config/ai-params.json` keyed by engine, each with optional `extraction` and `reasoning` objects, merged over
    the request body defaults (`max_tokens` 1024). Path overridable via `AI_PARAMS_FILE`;
    a missing default file means no extra params, a missing explicit file is an error.
-2. `AiParams` in `src/config.rs` parses and validates (reserved keys `model`, `system`,
-   `messages`, `stream` rejected; unknown sections rejected).
+2. `AiParams` in `src/config.rs` parses and validates (per-engine reserved keys, e.g. claude's `model`, `system`,
+   `messages`, `stream`, rejected; unknown phases rejected).
 3. Engines take their params map; `build_request_body` in `claude.rs` is a pure function
    covered by unit tests. The hardcoded `Some(0.0)` is removed.
 4. Dockerfile copies `config/`; `.env.example`, `CLAUDE.md`, `config/README.md` updated.

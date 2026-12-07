@@ -1,43 +1,70 @@
 use anyhow::{Context, Result};
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 use std::env;
 
-/// Keys the app owns in the request body; they cannot be set from the params file.
-const RESERVED_PARAMS: &[&str] = &["model", "system", "messages", "stream"];
+/// Keys the app owns in an engine's request body; they cannot be set from the params file.
+/// Engines not listed here have no reserved keys until they are added.
+fn reserved_params(engine: &str) -> &'static [&'static str] {
+    match engine {
+        "claude" => &["model", "system", "messages", "stream"],
+        _ => &[],
+    }
+}
 
-/// Extra Claude Messages API parameters (e.g. `temperature`, `max_tokens`) merged into
-/// each request body, loaded from a JSON file.
+/// Extra request parameters (e.g. `temperature`, `max_tokens`) per engine and phase,
+/// merged into each request body, loaded from a JSON file.
 #[derive(Clone, Debug, Default)]
 pub struct AiParams {
-    pub extraction: Map<String, Value>,
-    pub reasoning: Map<String, Value>,
+    engines: HashMap<String, EnginePhases>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct EnginePhases {
+    extraction: Map<String, Value>,
+    reasoning: Map<String, Value>,
 }
 
 impl AiParams {
-    /// Parses `{"extraction": {...}, "reasoning": {...}}`. Both sections are optional;
-    /// unknown top-level sections and reserved body keys are rejected.
+    /// Parses `{"<engine>": {"extraction": {...}, "reasoning": {...}}}`. Phases are
+    /// optional; unknown phases and reserved body keys are rejected.
     pub fn parse(json: &str) -> Result<Self> {
         let root: Value = serde_json::from_str(json).context("AI params file is not valid JSON")?;
         let Value::Object(root) = root else {
             anyhow::bail!("AI params file must be a JSON object");
         };
         let mut params = Self::default();
-        for (section, value) in root {
-            let Value::Object(map) = value else {
-                anyhow::bail!("AI params section \"{section}\" must be a JSON object");
+        for (engine, phases) in root {
+            let Value::Object(phases) = phases else {
+                anyhow::bail!("AI params for engine \"{engine}\" must be a JSON object");
             };
-            if let Some(key) = map.keys().find(|k| RESERVED_PARAMS.contains(&k.as_str())) {
-                anyhow::bail!("AI params section \"{section}\" may not set reserved key \"{key}\"");
+            let mut entry = EnginePhases::default();
+            for (phase, value) in phases {
+                let Value::Object(map) = value else {
+                    anyhow::bail!("AI params \"{engine}.{phase}\" must be a JSON object");
+                };
+                if let Some(key) = map.keys().find(|k| reserved_params(&engine).contains(&k.as_str())) {
+                    anyhow::bail!("AI params \"{engine}.{phase}\" may not set reserved key \"{key}\"");
+                }
+                match phase.as_str() {
+                    "extraction" => entry.extraction = map,
+                    "reasoning" => entry.reasoning = map,
+                    _ => anyhow::bail!(
+                        "unknown phase \"{phase}\" for engine \"{engine}\" (expected \"extraction\" or \"reasoning\")"
+                    ),
+                }
             }
-            match section.as_str() {
-                "extraction" => params.extraction = map,
-                "reasoning" => params.reasoning = map,
-                _ => anyhow::bail!(
-                    "unknown AI params section \"{section}\" (expected \"extraction\" or \"reasoning\")"
-                ),
-            }
+            params.engines.insert(engine, entry);
         }
         Ok(params)
+    }
+
+    pub fn extraction(&self, engine: &str) -> Map<String, Value> {
+        self.engines.get(engine).map(|e| e.extraction.clone()).unwrap_or_default()
+    }
+
+    pub fn reasoning(&self, engine: &str) -> Map<String, Value> {
+        self.engines.get(engine).map(|e| e.reasoning.clone()).unwrap_or_default()
     }
 
     /// Loads from `AI_PARAMS_FILE` (must exist if set), else `config/ai-params.json`
@@ -119,23 +146,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_sections() {
-        let p = AiParams::parse(r#"{"extraction":{"temperature":0},"reasoning":{"max_tokens":2048}}"#).unwrap();
-        assert_eq!(p.extraction["temperature"], 0);
-        assert_eq!(p.reasoning["max_tokens"], 2048);
+    fn parses_engines_and_phases() {
+        let p = AiParams::parse(
+            r#"{"claude":{"extraction":{"temperature":0},"reasoning":{"max_tokens":2048}},"openai":{"reasoning":{"max_completion_tokens":9}}}"#,
+        )
+        .unwrap();
+        assert_eq!(p.extraction("claude")["temperature"], 0);
+        assert_eq!(p.reasoning("claude")["max_tokens"], 2048);
+        assert_eq!(p.reasoning("openai")["max_completion_tokens"], 9);
+        assert!(p.extraction("openai").is_empty());
     }
 
     #[test]
-    fn sections_are_optional() {
+    fn missing_engine_or_phase_is_empty() {
         let p = AiParams::parse("{}").unwrap();
-        assert!(p.extraction.is_empty() && p.reasoning.is_empty());
+        assert!(p.extraction("claude").is_empty() && p.reasoning("claude").is_empty());
+        let p = AiParams::parse(r#"{"claude":{}}"#).unwrap();
+        assert!(p.extraction("claude").is_empty());
     }
 
     #[test]
     fn rejects_reserved_unknown_and_malformed() {
-        assert!(AiParams::parse(r#"{"extraction":{"model":"x"}}"#).is_err());
-        assert!(AiParams::parse(r#"{"other":{}}"#).is_err());
-        assert!(AiParams::parse(r#"{"extraction":5}"#).is_err());
+        assert!(AiParams::parse(r#"{"claude":{"extraction":{"model":"x"}}}"#).is_err());
+        assert!(AiParams::parse(r#"{"claude":{"other":{}}}"#).is_err());
+        assert!(AiParams::parse(r#"{"claude":{"extraction":5}}"#).is_err());
+        assert!(AiParams::parse(r#"{"claude":5}"#).is_err());
         assert!(AiParams::parse("[]").is_err());
         assert!(AiParams::parse("nope").is_err());
     }

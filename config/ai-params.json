@@ -1,4 +1,6 @@
 {
-  "extraction": {},
-  "reasoning": {}
+  "claude": {
+    "extraction": {},
+    "reasoning": {}
+  }
 }

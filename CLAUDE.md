@@ -64,7 +64,7 @@ AI_PARAMS_FILE=config/ai-params.json  # optional; JSON of extra Claude request p
 ```
 
 Extra Claude request parameters (`temperature`, `max_tokens`, any future argument) live in
-`config/ai-params.json`, split into `extraction` and `reasoning` sections and merged into
+`config/ai-params.json`, keyed by engine then `extraction`/`reasoning` phase, and merged into
 the request body. See `config/README.md`.
 
 ## Deployment
