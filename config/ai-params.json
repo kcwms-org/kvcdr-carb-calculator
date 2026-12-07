@@ -6,8 +6,16 @@
   "ai_request_timeout_secs": 45,
   "engines": {
     "claude": {
-      "extraction": { "model": "claude-haiku-4-5-20251001", "params": {} },
-      "reasoning":  { "model": "claude-sonnet-4-6", "params": {} }
+      "extraction": {
+        "model": "claude-haiku-4-5-20251001",
+        "params": {}
+      },
+      "reasoning": {
+        "model": "claude-sonnet-5-5",
+        "params": {
+          "temperature": 0.0
+        }
+      }
     }
   }
 }
