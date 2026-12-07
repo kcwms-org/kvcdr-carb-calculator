@@ -12,9 +12,7 @@
       },
       "reasoning": {
         "model": "claude-sonnet-5-5",
-        "params": {
-          "temperature": 0.0
-        }
+        "params": {}
       }
     }
   }
